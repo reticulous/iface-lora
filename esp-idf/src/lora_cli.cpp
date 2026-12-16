@@ -1227,29 +1227,56 @@ void cliLora(const char* args) {
         for (int i = 0; i < kNumRadios; i++) cliPrintSlot(i);
         return;
     }
-    if (strcmp(tok[0], "help") == 0 || strcmp(tok[0], "-h") == 0) {
-        cliPrintf("%-*s LoRa status for all radios\n",      CLI_HELP_COL, "lora");
-        cliPrintf("%-*s status for one radio\n",            CLI_HELP_COL, "lora <n>");
-        cliPrintf("%-*s enable/disable (no <n> = all)\n",   CLI_HELP_COL, "lora [<n>] up|down");
-        cliPrintf("%-*s observed direct neighbours (-v for detail)\n", CLI_HELP_COL, "lora [<n>] n[eighbors]");
-        cliPrintf("%-*s round trip to a neighbour, then what this radio knows\n", CLI_HELP_COL, "lora [<n>] p[robe] <num>");
-        cliPrintf("%-*s forget a neighbour, or every one — by its `n` number\n", CLI_HELP_COL, "lora [<n>] f[orget] <num>|all");
+    if (strcmp(tok[0], "help") == 0) {
 #if !defined(CONFIG_LORA_NO_SUPE)
-        cliPrintf("%-*s repeat every announce, then our SUPE announcement\n", CLI_HELP_COL, "lora [<n>] a[nnounce]");
+        cliPrintf("%-*s LoRa radios; up/down; neighbors; probe; params; tx; supe\n", CLI_HELP_COL, "lora [...]");
 #else
-        cliPrintf("%-*s repeat every announce this node has originated\n", CLI_HELP_COL, "lora [<n>] a[nnounce]");
+        cliPrintf("%-*s LoRa radios; up/down; neighbors; probe; params; tx\n", CLI_HELP_COL, "lora [...]");
 #endif
-        cliPrintf("%-*s freq MHz / bw kHz / sf / cr /\n",   CLI_HELP_COL, "lora <n> <param> <val>");
-        cliPrintf("%-*s   txp dBm / preamble / sync / mode / lbt 0|1 / appc 0|1 /\n", CLI_HELP_COL, "");
-        cliPrintf("%-*s   rx_boosted_gain 0|1 / fem_rx_lna 0|1\n", CLI_HELP_COL, "");
-        cliPrintf("%-*s blind-transmit a payload (0x<hex> = raw bytes)\n", CLI_HELP_COL, "lora <n> tx <string>");
-        cliPrintf("%-*s carrier-sense (as normal tx), then transmit\n", CLI_HELP_COL, "lora <n> tx_psa <string>");
-        cliPrintf("%-*s emit a header committing receivers for <ms> (4/8)\n", CLI_HELP_COL, "lora <n> tx_prot <ms>");
+        return;
+    }
+    if (cliWantsHelp(tok[0])) {
+        cliPrintf("usage: lora [<n>] [<verb> ...]   (<n> = radio 0..%d)\n", kNumRadios - 1);
+        cliPrintf("  (no args)                  status for every radio\n");
+        cliPrintf("  <n>                        status for one radio\n");
+        cliPrintf("  [<n>] up | down            enable/disable one radio (no <n> = all)\n");
+        cliPrintf("  [<n>] n[eighbors] [-v]     observed direct neighbours, numbered (-v for detail;\n");
+        cliPrintf("                             no <n> = all radios)\n");
+        cliPrintf("  [<n>] p[robe] <num>        round trip to neighbour <num>, then what this radio\n");
+        cliPrintf("                             measured (blocks up to ~15 s)\n");
+        cliPrintf("  [<n>] f[orget] <num>|a[ll] forget a neighbour by its `n` number, or every one\n");
+        cliPrintf("                             (no <n>: `all` = all radios, a number = radio 0)\n");
 #if !defined(CONFIG_LORA_NO_SUPE)
-        cliPrintf("%-*s SUPE state: regime, expiry, tag set, schedules, counters\n", CLI_HELP_COL, "lora [<n>] supe");
-        cliPrintf("%-*s speak SUPE here, or stop — announces the change\n", CLI_HELP_COL, "lora [<n>] s[upe] e[nable]|d[isable]");
-        cliPrintf("%-*s inject a golden-vector frame into the receive path\n", CLI_HELP_COL, "lora [<n>] supe rx 0x<hex>");
+        cliPrintf("  [<n>] a[nnounce]           repeat every announce, then our SUPE announcement\n");
+#else
+        cliPrintf("  [<n>] a[nnounce]           repeat every announce this node has originated\n");
 #endif
+        cliPrintf("  <n> freq <MHz>             carrier frequency\n");
+        cliPrintf("  <n> bw <kHz>               bandwidth\n");
+        cliPrintf("  <n> sf <sf>                spreading factor\n");
+        cliPrintf("  <n> cr <5..8>              coding-rate denominator (5 = 4/5)\n");
+        cliPrintf("  <n> txp <dBm>|max|min      TX power ceiling; max/min = this board's range\n");
+        cliPrintf("  <n> preamble <sym>         preamble length\n");
+        cliPrintf("  <n> sync <word>            sync word (hex or decimal)\n");
+        cliPrintf("  <n> mode <mode>            full|gateway|access_point|roaming|boundary\n");
+        cliPrintf("  <n> lbt 0|1                listen-before-talk (carrier-sense before tx)\n");
+        cliPrintf("  <n> appc 0|1               adaptive contention window (inert while lbt 0)\n");
+        cliPrintf("  <n> rx_boosted_gain 0|1    boosted RX gain (SX126x, LR2021)\n");
+        cliPrintf("  <n> fem_rx_lna 0|1         front-end LNA in the RX path (KCT8103L only)\n");
+        cliPrintf("  <n> agc_reset <s>          seconds between SX126x front-end recalibrations\n");
+        cliPrintf("                             (0 = off)\n");
+        cliPrintf("  <n> tx <string>            blind-transmit one frame, <= 255 B (0x<hex> = raw\n");
+        cliPrintf("                             bytes, everything else literal ASCII)\n");
+        cliPrintf("  <n> tx_psa <string>        as tx, but carrier-sense first (as normal tx)\n");
+        cliPrintf("  <n> tx_prot <ms>           emit a header announcing a long 4/8 packet, then cut\n");
+        cliPrintf("                             the carrier: receivers commit for ~<ms>\n");
+#if !defined(CONFIG_LORA_NO_SUPE)
+        cliPrintf("  [<n>] s[upe]               SUPE state: regime, expiry, tag set, schedules, counters\n");
+        cliPrintf("  [<n>] s[upe] e[nable]|d[isable]\n");
+        cliPrintf("                             speak SUPE here, or stop; announces the change\n");
+        cliPrintf("  [<n>] s[upe] rx 0x<hex>    inject a golden-vector frame into the receive path\n");
+#endif
+        cliPrintf("  Verbs without <n> act on radio 0 unless noted.\n");
         return;
     }
     if (cliIsNeighbors(tok[0])) {                           /* all radios */

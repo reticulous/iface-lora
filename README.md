@@ -515,7 +515,9 @@ lora <n> tx_prot <ms>         emit an explicit header that announces a long 4/8
                               preamble + header. <ms> is the post-header commit
                               time; its limit is the max-length (255 B) 4/8
                               packet at the current SF/BW (~606 ms at SF7/BW125).
-lora help | -h                command summary
+lora <n> agc_reset <s>        seconds between SX126x front-end recalibrations
+                              (0 = off)
+lora -h | --help              full usage
 ```
 
 `tx`, `tx_psa` and `tx_prot` are bench/test verbs: `tx`/`tx_psa` put arbitrary
